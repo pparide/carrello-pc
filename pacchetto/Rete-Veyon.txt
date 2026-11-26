@@ -17,3 +17,5 @@ WifiClasse=SanTommaso_WiFi
 ScreensaverMinuti=10
 # Ordine del desktop: i file lasciati sul Desktop vanno in 'File trovati sul desktop' all'avvio del PC e ogni giorno a quest'ora (vuoto = solo all'avvio).
 OrdinaOra=14:00
+# Indirizzi dei carrelli: 'no' = usa solo quelli trovati in rete (Carrelli-IP.txt); 'si' = usa anche lo schema HostCarrello (solo dopo le prenotazioni DHCP sul router)
+UsaSchemaIP=no

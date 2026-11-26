@@ -565,13 +565,21 @@ function Set-DefaultBrowser {
     if ($Simula) { Write-Log '[SIMULAZIONE] imposterei Chrome come browser predefinito'; return }
     try {
         $x = @('<?xml version="1.0" encoding="UTF-8"?>', '<DefaultAssociations>')
-        foreach ($a in '.htm', '.html', 'http', 'https') { $x += ('  <Association Identifier="{0}" ProgId="ChromeHTML" ApplicationName="Google Chrome" />' -f $a) }
+        foreach ($a in '.htm', '.html', '.pdf', 'http', 'https') { $x += ('  <Association Identifier="{0}" ProgId="ChromeHTML" ApplicationName="Google Chrome" />' -f $a) }
         $x += '</DefaultAssociations>'
         Set-Content -LiteralPath $xmlPath -Value ($x -join "`r`n") -Encoding UTF8
         Set-RegValue $HKLM 'SOFTWARE\Policies\Microsoft\Windows\System' 'DefaultAssociationsConfiguration' 'String' $xmlPath
         & dism.exe /Online /Import-DefaultAppAssociations:"$xmlPath" | Out-Null
-        Write-Log 'Chrome impostato come browser predefinito (dal prossimo accesso)'
+        Write-Log 'Chrome impostato come browser e lettore PDF predefinito (dal prossimo accesso)'
     } catch { Write-Log "Browser predefinito non impostato: $($_.Exception.Message)" 'AVVISO' }
+    # Adobe Acrobat (preinstallato): niente richieste di diventare il lettore predefinito, niente proposte e niente aggiornamenti propri
+    try {
+        $fl = 'SOFTWARE\Policies\Adobe\Adobe Acrobat\DC\FeatureLockDown'
+        Set-RegValue $HKLM $fl 'bDisablePDFHandlerSwitching' 'DWord' 1
+        Set-RegValue $HKLM $fl 'bAcroSuppressUpsell' 'DWord' 1
+        Set-RegValue $HKLM $fl 'bUpdater' 'DWord' 0
+        Set-RegValue $HKLM 'SOFTWARE\Adobe\Adobe Acrobat\DC\AdobeViewer' 'EULA' 'DWord' 1
+    } catch { }
 }
 # amministratore: stesso aspetto (Start a sinistra, niente widget/Copilot/suggerimenti, sfondo con il numero) + impostazioni utili a chi gestisce il PC
 function Set-AdminConfig([string]$root) {
@@ -641,8 +649,21 @@ function Set-PowerConfig {
         & powercfg.exe /setacvalueindex SCHEME_CURRENT SUB_SLEEP HIBERNATEIDLE 0 | Out-Null
         & powercfg.exe /setdcvalueindex SCHEME_CURRENT SUB_SLEEP HIBERNATEIDLE 1800 | Out-Null
         & powercfg.exe /setdcvalueindex SCHEME_CURRENT SUB_BATTERY BATACTIONCRIT 2 | Out-Null
+        # lo schermo non si spegne durante una verifica o un'attivita' silenziosa: 30 minuti con alimentatore, 15 a batteria
+        & powercfg.exe /setacvalueindex SCHEME_CURRENT SUB_VIDEO VIDEOIDLE 1800 | Out-Null
+        & powercfg.exe /setdcvalueindex SCHEME_CURRENT SUB_VIDEO VIDEOIDLE 900 | Out-Null
+        # USB: niente sospensione selettiva (altrimenti i mouse USB a volte smettono di rispondere)
+        foreach ($m in 'ac', 'dc') {
+            & powercfg.exe "/set${m}valueindex" SCHEME_CURRENT 2a737441-1930-4402-8d77-b2bebba308a3 48e6b7a6-50f5-4782-a5d4-53bb8f07e226 0 | Out-Null
+        }
         & powercfg.exe /setactive SCHEME_CURRENT | Out-Null
-        Write-Log 'Alimentazione: coperchio = arresto, tasto di accensione = niente; a batteria ibernazione dopo 30 minuti'
+        # hub e controller USB: "consenti al computer di spegnere il dispositivo" tolto
+        try {
+            Get-CimInstance -Namespace root\wmi -ClassName MSPower_DeviceEnable -ErrorAction Stop |
+                Where-Object { $_.InstanceName -match '^USB\\|^HID\\' -and $_.Enable } |
+                ForEach-Object { $_.Enable = $false; Set-CimInstance -InputObject $_ -ErrorAction SilentlyContinue }
+        } catch { }
+        Write-Log 'Alimentazione: coperchio = arresto, tasto di accensione = niente; a batteria ibernazione dopo 30 minuti; USB sempre attivo; schermo spento dopo 30 minuti (15 a batteria)'
     } catch { Write-Log "Alimentazione non impostata: $($_.Exception.Message)" 'AVVISO' }
 }
 function Remove-MachineConfig {
@@ -737,7 +758,12 @@ function Set-NetTask {
     try {
         Remove-NetFirewallRule -Name 'Carrello-Classi-UDP' -ErrorAction SilentlyContinue
         New-NetFirewallRule -Name 'Carrello-Classi-UDP' -DisplayName 'Scambio classi carrello (rete locale)' -Direction Inbound -Protocol UDP -LocalPort 47010 -Action Allow -RemoteAddress LocalSubnet -Profile Any | Out-Null
-        if ($Aggiorna -and (Get-ScheduledTask -TaskName $NetTaskName -ErrorAction SilentlyContinue)) { return }
+        if ($Aggiorna -and (Get-ScheduledTask -TaskName $NetTaskName -ErrorAction SilentlyContinue)) {
+            # l'attivita' resta sempre accesa: va riavviata perche' legga lo script aggiornato
+            Stop-ScheduledTask -TaskName $NetTaskName -ErrorAction SilentlyContinue
+            Start-ScheduledTask -TaskName $NetTaskName -ErrorAction SilentlyContinue
+            return
+        }
         $arg = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -Ascolta' -f (Join-Path $Base 'Lavori.ps1')
         $action    = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg
         $trigger   = New-ScheduledTaskTrigger -AtStartup
@@ -852,6 +878,11 @@ function Set-SchoolWifi {
         $if = (Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.PhysicalMediaType -match '802.11|Native' } | Select-Object -First 1 -ExpandProperty Name)
         if (-not $if) { $if = 'Wi-Fi' }
         & netsh.exe wlan set profileorder name="$ssid" interface="$if" priority=1 | Out-Null
+        # copia riservata del profilo (con password) per ripristinarlo se qualcuno lo dimentica: solo SYSTEM e amministratori
+        $sec = Join-Path $Base 'Segreti'
+        New-Item -ItemType Directory -Path $sec -Force | Out-Null
+        & icacls.exe $sec /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
+        Copy-Item -LiteralPath $f -Destination (Join-Path $sec 'Wifi-Scuola.xml') -Force
         Write-Log "Wi-Fi della scuola: profilo '$ssid' importato con priorita' massima"
         # i PC dei carrelli dimenticano tutte le altre reti; eccezioni: elenco in Mantieni-Wifi.txt (solo per PC in prova, es. a casa)
         $keep = @($ssid)

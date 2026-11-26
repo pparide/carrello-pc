@@ -36,6 +36,7 @@ function Get-ReteVeyon([string]$dir) {
         WifiClasse    = 'SanTommaso_WiFi'
         ScreensaverMinuti = '10'
         OrdinaOra     = '14:00'
+        UsaSchemaIP   = 'no'
     }
     $f = Join-Path $dir 'Rete-Veyon.txt'
     if (Test-Path -LiteralPath $f) {
@@ -210,7 +211,10 @@ function New-ElencoVeyon([string]$dir) {
         foreach ($i in $numeri) {
             $nome = 'C{0}-{1:00}' -f $c, $i
             $indirizzo = $mappa[$nome]
-            if (-not $indirizzo) { $indirizzo = Expand-HostPattern $rete["HostCarrello$c"] $i }
+            # lo schema degli indirizzi (110.201...) vale SOLO dopo le prenotazioni DHCP (UsaSchemaIP=si): prima porterebbe a indirizzi sbagliati
+            if (-not $indirizzo -and $rete.UsaSchemaIP -eq 'si') { $indirizzo = Expand-HostPattern $rete["HostCarrello$c"] $i }
+            # PC mai visto in rete: compare comunque nell'elenco (nero, spento) con un indirizzo segnaposto non raggiungibile (192.0.2.x, riservato alla documentazione)
+            if (-not $indirizzo) { $indirizzo = '192.0.2.{0}' -f ($c * 50 + $i) }
             # l'indirizzo MAC non serve ma non puo' essere vuoto: un argomento vuoto sparirebbe e il Master non vedrebbe i PC
             Invoke-VeyonCli networkobjects add computer $nome $indirizzo '00:00:00:00:00:00' $loc | Out-Null
             $n++

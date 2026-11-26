@@ -23,10 +23,41 @@ $LogFile   = Join-Path $Base 'log.txt'
 $CsvFile   = Join-Path $Base 'Registro-Lavori.csv'
 $LastFile  = Join-Path $Base 'registro-ultimo.txt'
 $PeersFile = Join-Path $Base 'classi-carrello.json'
+$WifiSsid  = 'Scuola-Laboratorio'
+$WifiDir   = Join-Path $Base 'Segreti'
+$WifiXml   = Join-Path $WifiDir 'Wifi-Scuola.xml'
 $UdpPort   = 47010
 
 function Write-Log([string]$msg, [string]$level = 'INFO') {
     try { Add-Content -Path $LogFile -Value ('{0} [{1}] LAVORI: {2}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $level, $msg) -Encoding UTF8 } catch { }
+}
+
+# ---------------------------------------------------------------- Wi-Fi della scuola: se qualcuno la dimentica o toglie la connessione automatica, si rimette a posto
+function Test-WifiScuola {
+    try {
+        $profili = (netsh.exe wlan show profiles 2>$null) -join "`n"
+        if ($profili -match [regex]::Escape($WifiSsid)) {
+            # il profilo c'e': ne tengo una copia (con la password) in una cartella riservata a SYSTEM e amministratori
+            if (-not (Test-Path -LiteralPath $WifiXml)) {
+                if (-not (Test-Path -LiteralPath $WifiDir)) { New-Item -ItemType Directory -Path $WifiDir -Force | Out-Null }
+                & icacls.exe $WifiDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
+                & netsh.exe wlan export profile name="$WifiSsid" key=clear folder="$WifiDir" 2>&1 | Out-Null
+                $f = Get-ChildItem -LiteralPath $WifiDir -Filter '*.xml' -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'Wifi-Scuola.xml' } | Select-Object -First 1
+                if ($f) { Move-Item -LiteralPath $f.FullName -Destination $WifiXml -Force }
+            }
+        } elseif (Test-Path -LiteralPath $WifiXml) {
+            & netsh.exe wlan add profile filename="$WifiXml" user=all 2>&1 | Out-Null
+            Write-Log "Wi-Fi $WifiSsid mancava: profilo reimportato"
+        }
+        & netsh.exe wlan set profileparameter name="$WifiSsid" connectionmode=auto 2>&1 | Out-Null
+        & netsh.exe wlan set profileorder name="$WifiSsid" interface="Wi-Fi" priority=1 2>&1 | Out-Null
+        # se il Wi-Fi non e' collegato, si prova a collegarlo
+        $ad = Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.PhysicalMediaType -match '802.11|Native' } | Select-Object -First 1
+        if ($ad -and $ad.Status -ne 'Up') {
+            & netsh.exe wlan connect name="$WifiSsid" 2>&1 | Out-Null
+            Write-Log "Wi-Fi non collegato: richiesta di connessione a $WifiSsid"
+        }
+    } catch { }
 }
 
 # ---------------------------------------------------------------- Ascolta
@@ -46,13 +77,43 @@ if ($Ascolta) {
     $peers = @{}
     $lastSend = [datetime]::MinValue; $lastConf = ''
     $sidStud = (Get-LocalUser -Name 'Studente' -ErrorAction SilentlyContinue).SID.Value
+    $ultimoGiro = Get-Date; $sessioneDa = $null; $ultimoTentativo = [datetime]::MinValue; $miaPrima = $null
+    $hive = if ($sidStud) { "Registry::HKEY_USERS\$sidStud" } else { $null }
+    $lastWifi = [datetime]::MinValue
     while ($true) {
         $now = Get-Date
+        if (($now - $lastWifi).TotalSeconds -ge 180) { Test-WifiScuola; $lastWifi = $now }
+        # risveglio dalla sospensione: il ciclo si ferma mentre il PC dorme, quindi un salto di tempo grande = ha dormito.
+        # La classe vecchia non vale piu': si azzera e il controllo qui sotto riapre la scelta.
+        $salto = ($now - $ultimoGiro).TotalSeconds; $ultimoGiro = $now
+        if ($salto -gt 90 -and $hive -and (Test-Path "$hive\Software\Carrello")) {
+            Remove-ItemProperty -Path "$hive\Software\Carrello" -Name 'Classe', 'ClasseOra' -ErrorAction SilentlyContinue
+            $sessioneDa = $now.AddSeconds(-12)
+            Write-Log 'Risveglio dalla sospensione: classe azzerata, la scelta viene riproposta'
+        }
         # classe di questo PC (scelta da Studente, tenuta nel suo registro)
         $mia = $null
         if ($sidStud -and (Test-Path "Registry::HKEY_USERS\$sidStud\Software\Carrello")) {
             $mia = (Get-ItemProperty "Registry::HKEY_USERS\$sidStud\Software\Carrello" -ErrorAction SilentlyContinue).Classe
         }
+        # la finestra di scelta deve comparire sempre: se Studente e' collegato da piu' di 12 secondi senza classe
+        # e la finestra non e' aperta (l'attivita' non e' in esecuzione), la riapre (al massimo ogni 30 secondi)
+        if ($hive -and (Test-Path $hive)) {
+            if (-not $sessioneDa) { $sessioneDa = $now }
+            if (-not $mia -and ($now - $sessioneDa).TotalSeconds -ge 12 -and ($now - $ultimoTentativo).TotalSeconds -ge 30) {
+                $ultimoTentativo = $now
+                try {
+                    $tc = Get-ScheduledTask -TaskName 'Carrello-Classe' -ErrorAction Stop
+                    if ($tc.State -ne 'Running') { Start-ScheduledTask -TaskName 'Carrello-Classe'; Write-Log 'Scelta della classe non aperta: riavviata' }
+                } catch { }
+            }
+        } else { $sessioneDa = $null }
+        # classe tolta (nuovo accesso, "Cambia classe", risveglio): gli altri PC la dimenticano subito, senza aspettare la scadenza
+        if ($miaPrima -and -not $mia) {
+            try { $b = [Text.Encoding]::UTF8.GetBytes((@{ pc = $me; bye = 1 } | ConvertTo-Json -Compress)); [void]$udp.Send($b, $b.Length, $dest) } catch { }
+            $lastSend = [datetime]::MinValue
+        }
+        $miaPrima = if ($mia -and $mia -ne 'Altro') { $mia } else { $null }
         if ($mia -and $mia -ne 'Altro') { $peers[$me] = @{ classe = $mia; t = $now } } else { $peers.Remove($me) }
         if ($mia -and $mia -ne 'Altro' -and ($now - $lastSend).TotalSeconds -ge 60) {
             try { $b = [Text.Encoding]::UTF8.GetBytes((@{ pc = $me; classe = $mia } | ConvertTo-Json -Compress)); [void]$udp.Send($b, $b.Length, $dest) } catch { }
@@ -62,10 +123,11 @@ if ($Ascolta) {
             $ep = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, 0)
             $data = $udp.Receive([ref]$ep)
             $m = [Text.Encoding]::UTF8.GetString($data) | ConvertFrom-Json
-            if ($m.pc -match '^C\d-\d{2}$' -and $m.pc -ne $me -and $m.classe) { $peers[[string]$m.pc] = @{ classe = [string]$m.classe; t = (Get-Date) } }
+            if ($m.pc -match '^C\d-\d{2}$' -and $m.pc -ne $me -and $m.bye) { $peers.Remove([string]$m.pc) }
+            elseif ($m.pc -match '^C\d-\d{2}$' -and $m.pc -ne $me -and $m.classe) { $peers[[string]$m.pc] = @{ classe = [string]$m.classe; t = (Get-Date) } }
         } catch { }
-        # scadenza: dopo 5 minuti senza segnali il PC non conta piu'
-        foreach ($k in @($peers.Keys)) { if (($now - $peers[$k].t).TotalMinutes -gt 5) { $peers.Remove($k) } }
+        # scadenza: dopo 3 minuti senza segnali il PC non conta piu' (ogni PC li manda ogni 60 secondi)
+        foreach ($k in @($peers.Keys)) { if (($now - $peers[$k].t).TotalMinutes -gt 3) { $peers.Remove($k) } }
         # classi attive in questo carrello
         $att = @{}
         foreach ($k in $peers.Keys) { if ($k -like "C$cart-*") { $c = $peers[$k].classe; if (-not $att.ContainsKey($c)) { $att[$c] = @() }; $att[$c] += $k } }
