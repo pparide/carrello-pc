@@ -1,0 +1,4 @@
+# Messaggi per chi trova un PC: una riga per PC, nel formato  NOME|testo
+# Il PC con quel nome mostra il messaggio (ogni 10 minuti) quando e' acceso e collegato al Wi-Fi della scuola.
+# Per togliere un avviso: cancella la riga e pubblica di nuovo.
+C1-01|Questo computer appartiene alla scuola: e' il PC n. 1 del Carrello 1. Per favore riportalo nel Carrello 1 e collegalo alla presa, oppure consegnalo in segreteria. Grazie!

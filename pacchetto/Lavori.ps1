@@ -13,7 +13,7 @@
   -Classe    (Studente, a ogni accesso) mostra la scelta della classe: crea C:\Lavori\<classe>, la lega al collegamento
              "Lavori" del desktop. Le classi sono in Classi.txt (una per riga).
 #>
-param([switch]$Imposta, [switch]$Snapshot, [switch]$Classe, [switch]$Ascolta)
+param([switch]$Imposta, [switch]$Snapshot, [switch]$Classe, [switch]$Ascolta, [switch]$Avviso)
 
 $ErrorActionPreference = 'Continue'
 $Base      = Join-Path $env:ProgramData 'GestioneCarrello'
@@ -212,6 +212,47 @@ if ($Snapshot) {
         Set-Content -LiteralPath $LastFile -Value $now.ToString('yyyy-MM-dd HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture) -Encoding ascii
         if ($rows.Count -gt 0) { Write-Log ("Registro modifiche: {0} voci aggiunte a Registro-Lavori.csv" -f $rows.Count) }
     } catch { Write-Log "Registro modifiche non esportato: $($_.Exception.Message)" 'AVVISO' }
+    exit 0
+}
+
+# ---------------------------------------------------------------- Avviso (utente Studente)
+# Avvisi.txt: una riga per PC, "C1-01|testo del messaggio". Solo il PC col nome indicato mostra la finestra (ogni 10 minuti, finche' la riga c'e').
+if ($Avviso) {
+    $af = Join-Path $Base 'Avvisi.txt'
+    if (-not (Test-Path -LiteralPath $af)) { exit 0 }
+    $testo = $null
+    foreach ($r in (Get-Content -LiteralPath $af -Encoding UTF8)) {
+        if (-not $r.Trim() -or $r.TrimStart().StartsWith('#')) { continue }
+        $pp = $r -split '\|', 2
+        if ($pp.Count -eq 2 -and $pp[0].Trim() -ieq $env:COMPUTERNAME) { $testo = $pp[1].Trim() }
+    }
+    if (-not $testo) { exit 0 }
+    $mxa = New-Object System.Threading.Mutex($false, 'Local\CarrelloAvviso')
+    if (-not $mxa.WaitOne(0)) { exit 0 }
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Drawing
+    $fa = New-Object System.Windows.Forms.Form
+    $fa.Text = 'Messaggio per chi trova questo computer'
+    $fa.TopMost = $true
+    $fa.StartPosition = 'CenterScreen'
+    $fa.FormBorderStyle = 'FixedDialog'
+    $fa.MaximizeBox = $false; $fa.MinimizeBox = $false
+    $fa.ClientSize = New-Object System.Drawing.Size(640, 300)
+    $la = New-Object System.Windows.Forms.Label
+    $la.Text = $testo
+    $la.Font = New-Object System.Drawing.Font('Segoe UI', 16)
+    $la.Location = New-Object System.Drawing.Point(20, 20)
+    $la.Size = New-Object System.Drawing.Size(600, 200)
+    $fa.Controls.Add($la)
+    $ba = New-Object System.Windows.Forms.Button
+    $ba.Text = 'Ho letto'
+    $ba.Font = New-Object System.Drawing.Font('Segoe UI', 12)
+    $ba.Location = New-Object System.Drawing.Point(240, 235)
+    $ba.Size = New-Object System.Drawing.Size(160, 44)
+    $ba.DialogResult = [System.Windows.Forms.DialogResult]::OK
+    $fa.Controls.Add($ba)
+    $fa.AcceptButton = $ba
+    [void]$fa.ShowDialog()
     exit 0
 }
 

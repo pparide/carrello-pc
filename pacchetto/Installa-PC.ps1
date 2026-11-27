@@ -64,6 +64,7 @@ $TaskName    = 'Carrello-Logon'
 $UpdTaskName = 'Carrello-Aggiorna'
 $ClassTaskName = 'Carrello-Classe'
 $NetTaskName = 'Carrello-Rete'
+$AvvisoTaskName = 'Carrello-Avviso'
 $UpdScript   = Join-Path $Base 'Aggiorna-PC.ps1'
 $BuildFile   = Join-Path $Base 'build.txt'
 $HiveTmp     = 'CarrelloTmp'
@@ -752,6 +753,20 @@ function Set-ClassTask {
         Write-Log "Attivita' $ClassTaskName registrata"
     } catch { Write-Log "Attivita' $ClassTaskName non registrata: $($_.Exception.Message)" 'AVVISO' }
 }
+# messaggio per chi trova un PC smarrito: la finestra compare solo sul PC indicato in Avvisi.txt (ogni 10 minuti, nell'accesso di Studente)
+function Set-AvvisoTask {
+    if ($Simula) { Write-Log "[SIMULAZIONE] registrerei l'attivita' $AvvisoTaskName"; return }
+    try {
+        $arg = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -Avviso' -f (Join-Path $Base 'Lavori.ps1')
+        $action    = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg
+        $principal = New-ScheduledTaskPrincipal -UserId "$env:COMPUTERNAME\$StudentName" -LogonType Interactive -RunLevel Limited
+        $t1 = New-ScheduledTaskTrigger -AtLogOn -User "$env:COMPUTERNAME\$StudentName"
+        $t2 = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) -RepetitionInterval (New-TimeSpan -Minutes 10) -RepetitionDuration (New-TimeSpan -Days 3650)
+        $settings  = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 9) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
+        Register-ScheduledTask -TaskName $AvvisoTaskName -Action $action -Principal $principal -Trigger @($t1, $t2) -Settings $settings -Force | Out-Null
+        Write-Log "Attivita' $AvvisoTaskName registrata"
+    } catch { Write-Log "Attivita' $AvvisoTaskName non registrata: $($_.Exception.Message)" 'AVVISO' }
+}
 # i PC dello stesso carrello si scambiano la classe scelta (UDP 47010 solo sulla rete locale): attivita' sempre accesa come SYSTEM
 function Set-NetTask {
     if ($Simula) { Write-Log "[SIMULAZIONE] registrerei l'attivita' $NetTaskName e la regola del firewall UDP 47010"; return }
@@ -1050,7 +1065,7 @@ if ($Annulla) {
     Write-Log 'ANNULLA: inizio'
     Remove-LogonTask
     Remove-UpdateTask
-    if (-not $Simula) { Unregister-ScheduledTask -TaskName $ClassTaskName -Confirm:$false -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName $NetTaskName -Confirm:$false -ErrorAction SilentlyContinue }
+    if (-not $Simula) { Unregister-ScheduledTask -TaskName $ClassTaskName -Confirm:$false -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName $NetTaskName -Confirm:$false -ErrorAction SilentlyContinue; Unregister-ScheduledTask -TaskName $AvvisoTaskName -Confirm:$false -ErrorAction SilentlyContinue }
     Remove-Autologon
     Remove-Srp
     Remove-MachineConfig
@@ -1116,7 +1131,7 @@ if (-not $Simula) {
     if (Test-Path -LiteralPath $als) { Copy-Item -LiteralPath $als -Destination $Base -Force }
     Remove-Item -LiteralPath (Join-Path $Base 'Configura-PC-Carrello.ps1') -Force -ErrorAction SilentlyContinue
     # aggiornamento automatico: script, sfondi e numero di versione
-    foreach ($f in 'Aggiorna-PC.ps1', 'Lavori.ps1', 'Classi.txt', 'Istruzioni-Studenti.txt', 'ElencoApp-da-rimuovere.txt', 'ElencoProgrammi-da-rimuovere.txt') {
+    foreach ($f in 'Aggiorna-PC.ps1', 'Lavori.ps1', 'Classi.txt', 'Avvisi.txt', 'Istruzioni-Studenti.txt', 'ElencoApp-da-rimuovere.txt', 'ElencoProgrammi-da-rimuovere.txt') {
         $src = Join-Path $PSScriptRoot $f
         if (Test-Path -LiteralPath $src) { try { Copy-Item -LiteralPath $src -Destination $Base -Force } catch { Write-Log "Copia di $f non riuscita: $($_.Exception.Message)" 'AVVISO' } }
     }
@@ -1372,6 +1387,7 @@ if (-not $done) { Write-Log 'Profilo di Studente non disponibile: i blocchi sara
 Clear-DefaultLayout
 Set-LogonTask
 Set-ClassTask
+Set-AvvisoTask
 Set-NetTask
 if (-not $Aggiorna) { Set-UpdateTask }
 
