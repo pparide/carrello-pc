@@ -285,7 +285,8 @@ function Install-VeyonMaster {
 
     # elenco dei PC dei carrelli (indirizzi reali da Carrelli-IP.txt se c'e', altrimenti lo schema di Rete-Veyon.txt)
     $n = New-ElencoVeyon $PSScriptRoot
-    Write-VLog "Veyon Master pronto: chiave '$k', $n PC dei carrelli in elenco"
+    if ($n -lt 0) { Write-VLog "Carrelli-IP.txt non disponibile: elenco dei carrelli del Master lasciato com'era" 'AVVISO' }
+    else { Write-VLog "Veyon Master pronto: chiave '$($script:VeyonChiave)', $n PC dei carrelli in elenco" }
 }
 
 # LAN sempre prima del Wi-Fi; Wi-Fi di classe automatico, le altre reti salvate non si collegano da sole

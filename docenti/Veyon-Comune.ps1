@@ -198,6 +198,8 @@ function New-ElencoVeyon([string]$dir) {
             if ($t -match '^(C\d-\d{2})\s+(\S+)') { $mappa[$Matches[1].ToUpper()] = $Matches[2] }
         }
     }
+    # SICUREZZA: senza indirizzi reali (Carrelli-IP.txt assente) e senza prenotazioni DHCP (UsaSchemaIP) NON si tocca l'elenco esistente (si rovinerebbe con indirizzi segnaposto)
+    if ($mappa.Count -eq 0 -and $rete.UsaSchemaIP -ne 'si') { return -1 }
     Invoke-VeyonCli networkobjects clear | Out-Null
     $n = 0
     foreach ($c in 1, 2) {

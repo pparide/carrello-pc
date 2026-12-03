@@ -1,24 +1,25 @@
 {
- "build": 1,
+ "build": 2,
  "versione": "0.2",
  "pc": [
   "*"
  ],
  "file": {
   "Aggiorna-Docente.ps1": "603f8814b9e352155958baff559e08cf3e41ea9201ccb5dbbf85c75d4958fadc",
+  "Carrelli-IP.txt": "1c72465346faf505066da0ee8cadf6807a192af026bf289376e9098dcd1d3082",
   "Chiedi-Aiuto.ps1": "1a61a710a97e90839ad064edeef3c245b2dab1f79b60821c76fd6fe239780cad",
   "Discipline.txt": "a5e7bf659a957a716e891f23aacbb330ecf9502950bb57a5996a04265a8aedf9",
   "ElencoProgrammi-da-rimuovere.txt": "04f16e7dce6b19f476fbda964c1b47d247f18d38158084e1e731bfaca00f6190",
   "Gestisci-App.ps1": "3cbdfacd59dff90a004b6e29adcdd90497b81ec1a6a45ed6fccfe4d6dd764e55",
-  "Installa-Docente.ps1": "28891c6c17c44087bfb4f283494d20f652c54c9790ccde4fca747f0f29a80a3a",
+  "Installa-Docente.ps1": "32f74594db4001733056f45674c3d5344657496cfd84a0576a218e10e05eb61b",
   "Inventario-PC.ps1": "82d38863ef53bbc0ce8b1c83e65535512a8a6db03bb18f32854796eb8c9de4b4",
   "Monitor-Rete.ps1": "f6be5bd9ae7d87a7f740f298ae9d75fd591b039c87000beaab2f8d01cafeea5e",
   "Ordina-Desktop.ps1": "cd1bf7f153807e760385950b475adc69d77b9737c7efcb749f1573709644b433",
   "Rete-Veyon.txt": "ec4dd572057f591bbe160968f1315648f92187206880f051dc5283319230e84c",
   "Supporto.txt": "bbcf58b719080315f0d238a5c1e137e9a04546deb995ad571737245de3c6506b",
-  "VERSIONE-DOCENTI.txt": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+  "VERSIONE-DOCENTI.txt": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
   "Veyon-Carrello.ps1": "f84425be9637b49dda7f860c2144152e8c58d44dda6702f97473d9cc9343c44c",
-  "Veyon-Comune.ps1": "d3284acbc9382c19079b8f6ac9f6ecb38c6129a69e9a85ead1ce66b20e33cbdc",
+  "Veyon-Comune.ps1": "7bcd62176ac90032575dbed803bb6ca4894ba043c7637d78154040ab3275841f",
   "chiave-mac.pub": "0d7eaafdebfd2b9d34b6bac32440e8daceea107cb30f1500b9524ff26c1c26b2",
   "veyon-docenti-pubblica.key": "cccbe72ed523c43fa5b8163e6138eaafb1417c70708e2bc512046d55dc0b6da7"
  }
