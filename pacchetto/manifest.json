@@ -1,5 +1,5 @@
 {
- "build": 14,
+ "build": 15,
  "versione": "2.1",
  "carrelli": [
   1,
@@ -10,7 +10,7 @@
   "Aggiorna-PC.ps1": "0d04eaffaf4dcd2856c842a2910b0f5a25d7381eefb319ae8b07f3da61d3b455",
   "AppConsentite-Programmi.txt": "e716e69d9497f007e25f2fbd6cc7f9849afa31ae4d8b8795a22bafeae31f3085",
   "AppConsentite-Store.txt": "f45be006237991d965237c06acc40e8fe29fe26afa951eb207259925d726b9af",
-  "Avvisi.txt": "5dacb8655489add9606baeec4495fdd3abbb0ed50241ff2e4a2d81081962fcf1",
+  "Avvisi.txt": "300b7795ed3a2fd807ac91f922ca0fb6311ad057d1fc7ac71bbaf88299c5827e",
   "Classi.txt": "28978b790abd4fa322fd9935e6f9de0537f4864ab947b5c76e7d59aa52333a85",
   "ElencoApp-da-rimuovere.txt": "6aa262b2523eec18db53975e194ced4b090329132dcb818b146fe58edaa3265c",
   "ElencoProgrammi-da-rimuovere.txt": "04f16e7dce6b19f476fbda964c1b47d247f18d38158084e1e731bfaca00f6190",
@@ -20,7 +20,7 @@
   "Lavori.ps1": "2f7ce4239ae8a06907164ac982bfe55b49dfbaf7b79457f6da898c019292c0d5",
   "Rete-Veyon.txt": "ec4dd572057f591bbe160968f1315648f92187206880f051dc5283319230e84c",
   "SIMULA.bat": "ef4b1603cfd0aa7e80b7ccd4793da132979ccebf269f5186a33e62ad3cbf5be9",
-  "VERSIONE.txt": "8527a891e224136950ff32ca212b45bc93f69fbb801c3b1ebedac52775f99e61",
+  "VERSIONE.txt": "e629fa6598d732768f7c726b4b621285f9c3b85303900aa912017db7617d8bdb",
   "Veyon-Carrello.ps1": "f84425be9637b49dda7f860c2144152e8c58d44dda6702f97473d9cc9343c44c",
   "Veyon-Comune.ps1": "d3284acbc9382c19079b8f6ac9f6ecb38c6129a69e9a85ead1ce66b20e33cbdc",
   "chiave-mac.pub": "0d7eaafdebfd2b9d34b6bac32440e8daceea107cb30f1500b9524ff26c1c26b2",
