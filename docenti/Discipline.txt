@@ -1,0 +1,16 @@
+# Cartelle delle discipline create sul Desktop di tutti i PC di aula (una riga = una cartella). Modificabile:
+# l'aggiornamento automatico (o Ordina-Desktop) aggiunge quelle nuove e non cancella mai nulla.
+# Metti # davanti a una riga per non crearla (le cartelle gia' create restano).
+Italiano
+Matematica
+Storia
+Geografia
+Scienze
+Inglese
+Arte e Immagine
+Musica
+Educazione Fisica
+Tecnologia
+Religione
+Educazione Civica
+Sostegno

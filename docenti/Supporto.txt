@@ -1,0 +1,13 @@
+# Dove arrivano le richieste "Chiedi aiuto". Se FormUrl e' vuoto, le richieste restano sul PC
+# (C:\ProgramData\GestioneCarrello\richieste) e il Mac le legge con Raccogli-Rete.sh.
+#
+# Per ricevere anche una email: creare un Modulo Google (gratuito, nessuna carta) con 4 domande a risposta
+# breve/lunga: PC, Problema, Messaggio, Dettagli; attivare in "Risposte" > "Ricevi notifiche via email".
+# Poi servono l'indirizzo che termina con /formResponse e gli identificativi entry.NNNN delle domande
+# (si ricavano da "Ottieni link precompilato"). Chi risponde al modulo non ha bisogno di account.
+# Esempio:
+# FormUrl=https://docs.google.com/forms/d/e/XXXXXXXX/formResponse
+# EntryPC=entry.1111111111
+# EntryProblema=entry.2222222222
+# EntryMessaggio=entry.3333333333
+# EntryDettagli=entry.4444444444
