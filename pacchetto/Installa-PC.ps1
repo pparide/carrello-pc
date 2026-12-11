@@ -219,6 +219,9 @@ Add-UP $PolSys 'DisableTaskMgr'       'DWord' 1
 Add-UP $PolSys 'Wallpaper'            'String' $WallFile
 Add-UP $PolSys 'WallpaperStyle'       'String' '10'
 Add-UP $PolAD  'NoChangingWallPaper'  'DWord' 1
+# schermata di blocco / accesso: l'alunno non puo' cambiarla (11/12: al PC 4 l'avevano cambiata)
+Add-UP 'Software\Policies\Microsoft\Windows\Personalization' 'NoChangingLockScreen' 'DWord' 1
+Add-UP 'Software\Policies\Microsoft\Windows\Personalization' 'LockScreenImage' 'String' $WallFile
 Add-UP 'Software\Policies\Microsoft\WindowsStore' 'RemoveWindowsStore' 'DWord' 1
 # salvaschermo standard (vuoto, senza password, 10 minuti): l'alunno non lo puo' cambiare
 $PolScr = 'Software\Policies\Microsoft\Windows\Control Panel\Desktop'
@@ -251,6 +254,8 @@ foreach ($n in 'SubscribedContent-338387Enabled', 'SubscribedContent-338388Enabl
 $MachinePolicies = New-Object System.Collections.Generic.List[object]
 function Add-MP([string]$p, [string]$n, [string]$t, $v) { $MachinePolicies.Add(@{ P = $p; N = $n; T = $t; V = $v }) }
 Add-MP 'SOFTWARE\Policies\Microsoft\Windows\OneDrive' 'DisableFileSyncNGSC' 'DWord' 1
+Add-MP 'SOFTWARE\Policies\Microsoft\Windows\Personalization' 'NoChangingLockScreen' 'DWord' 1
+Add-MP 'SOFTWARE\Policies\Microsoft\Windows\Personalization' 'LockScreenImage' 'String' $WallFile
 Add-MP 'SOFTWARE\Policies\Microsoft\Windows\OOBE' 'DisablePrivacyExperience' 'DWord' 1
 Add-MP 'SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' 'EnableFirstLogonAnimation' 'DWord' 0
 Add-MP 'SOFTWARE\Microsoft\WindowsUpdate\UX\Settings' 'ActiveHoursStart' 'DWord' 7
@@ -1034,11 +1039,11 @@ if ($Logon) {
     New-Item -Path "Registry::HKEY_USERS\$sid\Software\Carrello" -Force -ErrorAction SilentlyContinue | Out-Null
     Set-ChromeShortcutArgs
     # Edge e Chrome ricreano il collegamento sul desktop al primo avvio: seconda pulizia dopo un minuto
-    Get-ChildItem 'C:\Users\Public\Desktop' -Filter '*.lnk' -Force -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    Get-ChildItem 'C:\Users\Public\Desktop' -Filter '*.lnk' -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike 'Open Day - *' } | Remove-Item -Force -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 60
     $prof2 = (Get-CimInstance Win32_UserProfile -Filter "SID='$sid'" -ErrorAction SilentlyContinue).LocalPath
     if ($prof2) { Move-ToBackup "$prof2\Desktop" 'Desktop' }
-    Get-ChildItem 'C:\Users\Public\Desktop' -Filter '*.lnk' -Force -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    Get-ChildItem 'C:\Users\Public\Desktop' -Filter '*.lnk' -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike 'Open Day - *' } | Remove-Item -Force -ErrorAction SilentlyContinue
     exit 0
 }
 
